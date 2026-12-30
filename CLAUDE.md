@@ -138,6 +138,7 @@ Final similarity = 80% algorithmic + 20% Gemini "vibe" analysis (when API key av
 
 | Module | Purpose |
 |--------|---------|
+| `errors.py` | `redact_secrets()` - strips API keys from exception text; use before showing or logging it |
 | `query_utils.py` | `validate_and_truncate_query()`, `extract_identifier_from_url()`, `resolve_channel_id()` |
 | `relevance.py` | `calculate_keyword_relevance()` - keyword match scoring |
 | `youtube_api.py` | `search_channels_hybrid()`, `get_channel_stats()`, `get_video_details()` |

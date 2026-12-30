@@ -6,6 +6,7 @@ Pure business logic functions extracted from main.py for better testability
 and separation of concerns.
 
 Modules:
+- errors: Redaction of API keys in error text
 - query_utils: Query validation, URL parsing, channel ID resolution
 - relevance: Keyword relevance scoring for channels
 - youtube_api: YouTube Data API wrapper functions
@@ -16,6 +17,8 @@ Modules:
 
 These modules are Streamlit-agnostic and can be unit tested independently.
 """
+
+from .errors import redact_secrets
 
 from .query_utils import (
     MAX_SEARCH_TERMS,
@@ -103,6 +106,8 @@ __all__ = [
     # Constants
     "MAX_SEARCH_TERMS",
     "SCORING_VERSION",
+    # Error formatting
+    "redact_secrets",
     # Query utilities
     "validate_and_truncate_query",
     "extract_identifier_from_url",

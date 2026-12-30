@@ -14,12 +14,14 @@ try:
     from .core import analyze_seed_channel, SeedAnalysisResult
     from .core import similarity as similarity_engine
     from .core.query_utils import build_seed_query
+    from .core.errors import redact_secrets
     from .analytics import feedback_tracker
 except ImportError:
     # Fallback for direct execution
     from core import analyze_seed_channel, SeedAnalysisResult
     from core import similarity as similarity_engine
     from core.query_utils import build_seed_query
+    from core.errors import redact_secrets
     from analytics import feedback_tracker
 
 try:
@@ -806,7 +808,7 @@ with st.sidebar:
                         ).execute()
                         st.success("YouTube ✅")
                     except Exception as exc:
-                        st.error(f"YouTube ❌ {exc}")
+                        st.error(redact_secrets(f"YouTube ❌ {exc}"))
                 else:
                     st.warning("YouTube — no key")
 

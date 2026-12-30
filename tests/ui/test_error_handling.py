@@ -81,3 +81,18 @@ def test_missing_youtube_key_shows_setup_instructions(no_api_keys):
     assert not at.exception
     all_markdown = " ".join(m.value for m in at.markdown)
     assert "API key" in all_markdown or "console.cloud.google" in all_markdown
+
+
+def test_key_test_button_error_hides_key(no_api_keys):
+    """The sidebar Test button may fall back to the shared key, so its error must not show it."""
+    from tests.fixtures.youtube import FAKE_KEY, quota_exceeded_client
+
+    client = quota_exceeded_client()
+    with patch("googleapiclient.discovery.build", return_value=client):
+        at = make_at(user_youtube_key=FAKE_KEY)
+        at.run()
+        at.button(key="byok_test").click().run()
+
+    errors = [e.value for e in at.error]
+    assert any("quota exceeded" in e for e in errors)
+    assert not any(FAKE_KEY in e for e in errors)

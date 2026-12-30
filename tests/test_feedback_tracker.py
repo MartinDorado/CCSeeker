@@ -591,11 +591,11 @@ class TestSupabaseStoreMocked:
 
 @pytest.mark.integration
 def test_supabase_integration_roundtrip(sample_channel_feedback):
-    """Integration: requires SUPABASE_URL and SUPABASE_SERVICE_KEY env vars."""
-    url = os.getenv("SUPABASE_URL")
-    key = os.getenv("SUPABASE_SERVICE_KEY")
+    """Integration: ERASES the target database. Point SUPABASE_TEST_* at a disposable project."""
+    url = os.getenv("SUPABASE_TEST_URL")
+    key = os.getenv("SUPABASE_TEST_SERVICE_KEY")
     if not url or not key:
-        pytest.skip("Supabase env vars not configured")
+        pytest.skip("SUPABASE_TEST_* env vars not configured")
 
     from app.analytics.feedback_tracker import SupabaseFeedbackStore
     store = SupabaseFeedbackStore(url, key)

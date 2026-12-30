@@ -182,6 +182,22 @@ class TestGetChannelVideos:
         )
         assert videos == [] and was_fresh is True
 
+    def test_api_failure_is_not_cached(self):
+        from cache.smart_cache import ChannelVideoCache
+        from tests.fixtures.youtube import quota_exceeded_client
+        args = ("CK_T10", "UU_T10", 10, "fp")
+        assert ChannelVideoCache.get_channel_videos(*args, quota_exceeded_client())[0] == []
+        videos, _ = ChannelVideoCache.get_channel_videos(*args, _make_yt_mock())
+        assert [v["video_id"] for v in videos] == ["vid1", "vid2"]
+
+    def test_success_is_served_from_cache(self):
+        from cache.smart_cache import ChannelVideoCache
+        from tests.fixtures.youtube import quota_exceeded_client
+        args = ("CK_T11", "UU_T11", 10, "fp")
+        ChannelVideoCache.get_channel_videos(*args, _make_yt_mock())
+        videos, _ = ChannelVideoCache.get_channel_videos(*args, quota_exceeded_client())
+        assert [v["video_id"] for v in videos] == ["vid1", "vid2"]
+
 
 # ---------------------------------------------------------------------------
 # get_video_details_smart

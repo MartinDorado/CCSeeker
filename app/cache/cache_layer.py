@@ -162,6 +162,15 @@ def get_video_details_cached(
     )
 
 
+class _IncompleteSearch(Exception):
+    """Carries results of a search with API failures; raising keeps st.cache_data from storing it."""
+
+    def __init__(self, channels: list[dict], warnings: list[str]) -> None:
+        super().__init__("search had API failures")
+        self.channels = channels
+        self.warnings = warnings
+
+
 @st.cache_data(ttl=CACHE_TTL_SEARCH)  # 3 days
 def _search_channels_hybrid_cached(
     query: str,
@@ -170,12 +179,12 @@ def _search_channels_hybrid_cached(
     max_channels: int,
     key_fingerprint: str = "",
     _api_key: str = "",
-) -> tuple[list[dict], list[str]]:
+) -> list[dict]:
     """
-    Internal cached hybrid search. Returns (channels, warnings).
+    Internal cached hybrid search.
 
-    Separated from the public function to allow caching without
-    displaying warnings on cache hits.
+    Raises:
+        _IncompleteSearch: If any API call failed, so that the failure is not cached.
     """
     youtube = _get_youtube(_api_key)
     result = _search_channels_hybrid_core(
@@ -186,7 +195,9 @@ def _search_channels_hybrid_cached(
         max_channels=max_channels,
         on_api_call=_get_api_tracker(),
     )
-    return result.channels, result.warnings
+    if result.warnings:
+        raise _IncompleteSearch(result.channels, result.warnings)
+    return result.channels
 
 
 def search_channels_hybrid_cached(
@@ -211,40 +222,36 @@ def search_channels_hybrid_cached(
     Returns:
         List[dict] with keys 'channel_id', 'channel_title', 'match_score'
     """
-    channels, warnings = _search_channels_hybrid_cached(
-        query, region_code, max_videos, max_channels, key_fingerprint, _api_key
-    )
+    try:
+        return _search_channels_hybrid_cached(
+            query, region_code, max_videos, max_channels, key_fingerprint, _api_key
+        )
+    except _IncompleteSearch as incomplete:
+        for warning in incomplete.warnings:
+            st.warning(warning)
+        return incomplete.channels
 
-    for warning in warnings:
-        st.warning(warning)
 
-    return channels
-
-
-@st.cache_data(ttl=CACHE_TTL_SEARCH)  # 3 days
 def search_channels_cached(
     query: str,
     region_code: str,
     max_videos: int = 100,
-    cache_bust: str = "v2-no-early-cap",
     key_fingerprint: str = "",
     _api_key: str = "",
 ) -> list[dict]:
     """
-    Cached multi-term channel search.
+    Multi-term channel search; each term is cached separately.
 
     Args:
         query: Comma-separated search terms (e.g., "manga, anime")
         region_code: YouTube region code
         max_videos: Max videos per term
-        cache_bust: String to invalidate cache when search logic changes
         key_fingerprint: Opaque key hash for per-user cache isolation.
         _api_key: Raw API key for building the YouTube client.
 
     Returns:
         List of channel dicts with 'channel_id', 'channel_title', 'match_score'
     """
-    # Normalize query terms for a stable cache key (order-agnostic)
     terms = [t.strip() for t in (query or "").split(',') if t.strip()]
     if not terms:
         return []
@@ -325,7 +332,6 @@ class CacheFunctionsAdapter:
     def search_channels_cached(self, query: str, region: str, max_videos: int) -> list[dict]:
         return search_channels_cached(
             query, region, max_videos,
-            cache_bust="mt-search-v2",
             key_fingerprint=self._fp,
             _api_key=self._key,
         )

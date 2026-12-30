@@ -24,6 +24,7 @@ try:
 except ImportError:
     dateutil_parser = None
 
+from .errors import redact_secrets
 from .youtube_api import get_channel_stats, get_video_details
 from .gemini_api import generate_seed_query
 
@@ -574,7 +575,7 @@ def analyze_seed_channel(
     except Exception as e:
         return SeedAnalysisResult(
             profile=None,
-            error=f"Failed to fetch channel: {e}",
+            error=redact_secrets(f"Failed to fetch channel: {e}"),
             api_calls=api_calls
         )
 
@@ -652,7 +653,7 @@ def analyze_seed_channel(
     except Exception as e:
         return SeedAnalysisResult(
             profile=None,
-            error=f"Failed to fetch videos: {e}",
+            error=redact_secrets(f"Failed to fetch videos: {e}"),
             api_calls=api_calls
         )
 

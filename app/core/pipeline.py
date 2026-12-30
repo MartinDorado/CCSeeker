@@ -11,14 +11,17 @@ Key design decisions:
 - All warnings/errors are collected and returned, not displayed directly
 """
 
+import logging
 import re
 import time
+import traceback
 import pandas as pd
 from typing import Callable, Any, Protocol
 from dataclasses import dataclass, field
 from collections import Counter
 
 # Import core functions
+from .errors import redact_secrets
 from .query_utils import validate_and_truncate_query
 from .relevance import calculate_keyword_relevance
 from .youtube_api import (
@@ -33,6 +36,8 @@ from .gemini_api import (
     SummaryResult,
 )
 from .similarity import SimilarityCallbacks
+
+logger = logging.getLogger(__name__)
 
 
 # ============================================================================
@@ -812,14 +817,14 @@ def run_search_pipeline(
         )
 
     except Exception as e:
-        import traceback
+        logger.error("Search pipeline failed:\n%s", redact_secrets(traceback.format_exc()))
         return PipelineResult(
             channels_df=pd.DataFrame(),
             display_columns=[],
             column_explanations={},
             top_channels_for_outreach=pd.DataFrame(),
             final_query=query,
-            error=f"{type(e).__name__}: {e}\n\n{traceback.format_exc()}",
+            error=redact_secrets(f"{type(e).__name__}: {e}"),
             search_log=search_log,
             timings=timings,
             warnings=warnings,

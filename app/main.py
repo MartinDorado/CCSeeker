@@ -14,12 +14,14 @@ try:
     from .core import analyze_seed_channel, SeedAnalysisResult
     from .core import similarity as similarity_engine
     from .core.query_utils import build_seed_query
+    from .core.errors import redact_secrets
     from .analytics import feedback_tracker
 except ImportError:
     # Fallback for direct execution
     from core import analyze_seed_channel, SeedAnalysisResult
     from core import similarity as similarity_engine
     from core.query_utils import build_seed_query
+    from core.errors import redact_secrets
     from analytics import feedback_tracker
 
 try:
@@ -806,7 +808,7 @@ with st.sidebar:
                         ).execute()
                         st.success("YouTube ✅")
                     except Exception as exc:
-                        st.error(f"YouTube ❌ {exc}")
+                        st.error(redact_secrets(f"YouTube ❌ {exc}"))
                 else:
                     st.warning("YouTube — no key")
 
@@ -857,6 +859,10 @@ with col1:
         type="primary" if st.session_state.search_method == "Keywords" else "secondary"
     ):
         st.session_state.search_method = "Keywords"
+        # Seed results cannot render without seed_profile, so clear them together
+        st.session_state.pop('display_df', None)
+        st.session_state.pop('top_channels_for_outreach', None)
+        st.session_state.pop('final_query', None)
         st.session_state.pop('seed_profile', None)
         st.session_state.pop('editable_seed_query', None)
         st.session_state.pop('alt_index', None)

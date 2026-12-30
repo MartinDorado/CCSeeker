@@ -100,3 +100,25 @@ def test_seed_analysis_success_stores_profile_in_session_state(fake_seed_profile
     assert not at.exception
     assert "seed_profile" in at.session_state
     assert at.session_state["seed_profile"]["channel_name"] == "MangaWorld"
+
+
+def test_switching_to_keywords_after_seed_search_clears_seed_results(fake_seed_profile, fake_channels_df):
+    """Seed results need seed_profile to render, so leaving seed mode must drop both."""
+    similarity = {"total_score": 50.0, "match_reasons": ["Similar topics"], "breakdown": {}}
+    results = fake_channels_df.assign(similarity_score=50.0)
+    at = make_at(
+        search_method="Channel-as-Seed",
+        seed_profile=fake_seed_profile,
+        display_df=results,
+        top_channels_full=results.assign(similarity=[similarity] * len(results)),
+        top_channels_for_outreach=results[["channel_title"]],
+    )
+    at.run()
+    assert not at.exception
+    assert any("Detailed Match Analysis" in h.value for h in at.header)
+
+    at.button(key="btn_keywords").click().run()
+
+    assert not at.exception
+    assert not any("Search Results" in s.value for s in at.subheader)
+    assert not any(b.key == "btn_outreach" for b in at.button)

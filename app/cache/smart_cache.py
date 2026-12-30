@@ -5,6 +5,8 @@ import streamlit as st
 import time
 from typing import List, Dict, Any, Tuple, Optional, Callable
 
+from googleapiclient.errors import HttpError
+
 try:
     from ..core.youtube_api import _parse_iso8601_duration
 except ImportError:
@@ -25,8 +27,24 @@ class ChannelVideoCache:
         return f"ch_vids_v2_{channel_id}_{max_videos}"
 
     @staticmethod
-    @st.cache_data(ttl=86400)  # 24 hours
     def get_channel_videos(
+        channel_id: str,
+        uploads_playlist_id: str,
+        max_videos: int,
+        key_fingerprint: str,
+        youtube_service,
+    ) -> Tuple[List[Dict[str, Any]], bool]:
+        """Return cached videos for a channel; API failures yield no videos and are not cached."""
+        try:
+            return ChannelVideoCache._fetch_channel_videos(
+                channel_id, uploads_playlist_id, max_videos, key_fingerprint, youtube_service
+            )
+        except HttpError:
+            return [], True
+
+    @staticmethod
+    @st.cache_data(ttl=86400)  # 24 hours
+    def _fetch_channel_videos(
         channel_id: str,
         uploads_playlist_id: str,
         max_videos: int,
@@ -46,50 +64,44 @@ class ChannelVideoCache:
             so was_fresh will still be True from the original call - but
             we detect cache hits by timing the function execution.
         """
-        from googleapiclient.errors import HttpError
+        # Fetch video IDs from uploads playlist
+        playlist_response = _youtube_service.playlistItems().list(
+            part="snippet",
+            playlistId=uploads_playlist_id,
+            maxResults=max_videos
+        ).execute()
 
-        try:
-            # Fetch video IDs from uploads playlist
-            playlist_response = _youtube_service.playlistItems().list(
-                part="snippet",
-                playlistId=uploads_playlist_id,
-                maxResults=max_videos
-            ).execute()
+        video_ids = [
+            item['snippet']['resourceId']['videoId']
+            for item in playlist_response.get('items', [])
+        ]
 
-            video_ids = [
-                item['snippet']['resourceId']['videoId']
-                for item in playlist_response.get('items', [])
-            ]
+        if not video_ids:
+            return [], True  # Fresh call, but no videos
 
-            if not video_ids:
-                return [], True  # Fresh call, but no videos
+        # Fetch video details (contentDetails for duration/Shorts filtering)
+        videos_response = _youtube_service.videos().list(
+            part="snippet,statistics,contentDetails",
+            id=",".join(video_ids)
+        ).execute()
 
-            # Fetch video details (contentDetails for duration/Shorts filtering)
-            videos_response = _youtube_service.videos().list(
-                part="snippet,statistics,contentDetails",
-                id=",".join(video_ids)
-            ).execute()
+        videos = []
+        for item in videos_response.get('items', []):
+            iso_duration = item.get('contentDetails', {}).get('duration', '')
+            videos.append({
+                'channel_id': channel_id,
+                'video_id': item['id'],
+                'video_title': item['snippet']['title'],
+                'video_description': item['snippet'].get('description', ''),
+                'published_at': item['snippet']['publishedAt'],
+                'video_views': int(item['statistics'].get('viewCount', 0)),
+                'video_likes': int(item['statistics'].get('likeCount', 0)),
+                'video_comments': int(item['statistics'].get('commentCount', 0)),
+                'video_tags': item['snippet'].get('tags', []),
+                'duration_seconds': _parse_iso8601_duration(iso_duration),
+            })
 
-            videos = []
-            for item in videos_response.get('items', []):
-                iso_duration = item.get('contentDetails', {}).get('duration', '')
-                videos.append({
-                    'channel_id': channel_id,
-                    'video_id': item['id'],
-                    'video_title': item['snippet']['title'],
-                    'video_description': item['snippet'].get('description', ''),
-                    'published_at': item['snippet']['publishedAt'],
-                    'video_views': int(item['statistics'].get('viewCount', 0)),
-                    'video_likes': int(item['statistics'].get('likeCount', 0)),
-                    'video_comments': int(item['statistics'].get('commentCount', 0)),
-                    'video_tags': item['snippet'].get('tags', []),
-                    'duration_seconds': _parse_iso8601_duration(iso_duration),
-                })
-
-            return videos, True  # True = this was a fresh API call
-
-        except HttpError as e:
-            return [], True  # Fresh call, but errored
+        return videos, True  # True = this was a fresh API call
 
 
 def get_video_details_smart(

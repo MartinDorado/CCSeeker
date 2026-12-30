@@ -410,6 +410,8 @@ final_similarity = 0.8 * algorithmic_score + 0.2 * (gemini_score * 10)
 | Search results | 3 days | Moderate freshness needed |
 | Video details | 24 hours | New uploads appear daily |
 
+Failed searches and video fetches are never cached, so results recover as soon as the API does.
+
 ### Per-Channel Video Caching
 
 ```python

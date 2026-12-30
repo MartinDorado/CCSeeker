@@ -16,6 +16,8 @@ from typing import Callable, Any
 from dataclasses import dataclass, field
 from googleapiclient.errors import HttpError
 
+from .errors import redact_secrets
+
 try:
     import dateutil.parser
 except ImportError:
@@ -110,7 +112,7 @@ def search_channels_hybrid(
             if on_api_call:
                 on_api_call('youtube_search')
         except HttpError as e:
-            warnings.append(f"Video search error for '{query}': {e}")
+            warnings.append(f"Video search error for '{query}': {redact_secrets(str(e))}")
             break
 
         items = video_response.get('items', [])
@@ -166,7 +168,10 @@ def search_channels_hybrid(
                     all_channels[channel_id]['name_match'] = True
 
     except HttpError as e:
-        warnings.append(f"Channel name search failed for '{query}': {e}. Showing video-based results only.")
+        warnings.append(
+            f"Channel name search failed for '{query}': {redact_secrets(str(e))}. "
+            "Showing video-based results only."
+        )
 
     # === PART C: Calculate match scores and sort ===
     ranked_channels = []

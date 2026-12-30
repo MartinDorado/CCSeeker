@@ -859,6 +859,10 @@ with col1:
         type="primary" if st.session_state.search_method == "Keywords" else "secondary"
     ):
         st.session_state.search_method = "Keywords"
+        # Seed results cannot render without seed_profile, so clear them together
+        st.session_state.pop('display_df', None)
+        st.session_state.pop('top_channels_for_outreach', None)
+        st.session_state.pop('final_query', None)
         st.session_state.pop('seed_profile', None)
         st.session_state.pop('editable_seed_query', None)
         st.session_state.pop('alt_index', None)
